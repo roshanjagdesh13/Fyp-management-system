@@ -1,0 +1,84 @@
+package com.fyp;
+
+import com.fyp.config.SystemConfig;
+import com.fyp.model.ProjectRecord;
+import com.fyp.model.ProjectStatus;
+import com.fyp.model.Role;
+import com.fyp.notification.InAppNotificationSender;
+import com.fyp.repository.InMemoryProjectRepository;
+import com.fyp.security.AccessController;
+import com.fyp.service.InputValidator;
+import com.fyp.service.ProjectService;
+import com.fyp.service.VersionManager;
+import com.fyp.storage.LocalFileStorage;
+
+public class CrudAndValidationSmokeTest {
+    public static void main(String[] args) {
+        SystemConfig config = new SystemConfig();
+        InMemoryProjectRepository repo = new InMemoryProjectRepository();
+        LocalFileStorage storage = new LocalFileStorage();
+        InAppNotificationSender notifier = new InAppNotificationSender();
+        ProjectService service = new ProjectService(
+                repo,
+                storage,
+                notifier,
+                new AccessController(),
+                new VersionManager(),
+                new InputValidator(config),
+                config
+        );
+
+        ProjectRecord created = service.createProject(
+                Role.COORDINATOR,
+                "FYP-999",
+                "Blockchain Audit System",
+                "TeamA",
+                3,
+                "Dr. Sana",
+                ProjectStatus.SUBMITTED,
+                "2026-12-25",
+                "proposal.pdf",
+                null
+        );
+        assert "FYP-999".equals(created.getProjectId());
+        assert service.getProjectById("FYP-999").getVersionNumber() == 1;
+
+        ProjectRecord updated = service.updateProject(
+                Role.COORDINATOR,
+                "FYP-999",
+                "Blockchain Audit System v2",
+                "TeamA",
+                3,
+                "Dr. Sana",
+                ProjectStatus.APPROVED,
+                "2026-12-26",
+                "proposal.pdf",
+                "91.0"
+        );
+        assert updated.getVersionNumber() == 2;
+
+        boolean dateValidationWorks = false;
+        try {
+            service.createProject(
+                    Role.COORDINATOR,
+                    "FYP-TEST",
+                    "Test Project",
+                    "TestGroup",
+                    2,
+                    "Dr. Ali",
+                    ProjectStatus.SUBMITTED,
+                    "45 February 2026",
+                    "doc.pdf",
+                    null
+            );
+        } catch (IllegalArgumentException expected) {
+            dateValidationWorks = true;
+        }
+        assert dateValidationWorks : "Date validation failed";
+
+        service.deleteProject(Role.COORDINATOR, "FYP-999");
+        assert repo.findById("FYP-999").isEmpty();
+
+        System.out.println("All tests passed.");
+    }
+}
