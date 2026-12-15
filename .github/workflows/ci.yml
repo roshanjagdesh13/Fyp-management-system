@@ -21,4 +21,4 @@ jobs:
           mkdir -p out
           find src -name '*.java' -print > out/sources.txt
           javac --release 17 -d out @out/sources.txt
-          java -ea -cp out com.fyp.CrudAndValidationSmokeTest
+          java -ea -Duser.language=fr -cp out com.fyp.CrudAndValidationSmokeTest

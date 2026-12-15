@@ -2,6 +2,7 @@ package com.fyp.service;
 
 import com.fyp.config.SystemConfig;
 import java.time.LocalDate;
+import java.util.Locale;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
 import java.time.format.ResolverStyle;
@@ -12,7 +13,7 @@ public class InputValidator {
             .withResolverStyle(ResolverStyle.STRICT);
 
     private static final DateTimeFormatter STRICT_DMY_FORMATTER = DateTimeFormatter
-            .ofPattern("d MMMM uuuu")
+            .ofPattern("d MMMM uuuu", Locale.ENGLISH)
             .withResolverStyle(ResolverStyle.STRICT);
 
     private final SystemConfig config;
@@ -43,7 +44,7 @@ public class InputValidator {
         }
         try {
             double marks = Double.parseDouble(marksText.trim());
-            if (marks < 0.0 || marks > 100.0) {
+            if (!Double.isFinite(marks) || marks < 0.0 || marks > 100.0) {
                 throw new IllegalArgumentException("Evaluation marks must be between 0 and 100.");
             }
             return marks;

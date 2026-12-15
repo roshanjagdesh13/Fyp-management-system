@@ -28,6 +28,21 @@ public class CrudAndValidationSmokeTest {
                 config
         );
 
+        InputValidator validator = new InputValidator(config);
+        assert validator.validateOptionalMarks(" ") == null;
+        assert validator.validateOptionalMarks("0") == 0.0;
+        assert validator.validateOptionalMarks("100") == 100.0;
+        for (String invalidMark : new String[]{"NaN", "Infinity", "-0.1", "100.1"}) {
+            try {
+                validator.validateOptionalMarks(invalidMark);
+                throw new AssertionError("Accepted invalid mark: " + invalidMark);
+            } catch (IllegalArgumentException expected) {
+                // Finite marks in the configured range are required.
+            }
+        }
+        assert validator.parseStrictDate("15 December 2026", "deadline")
+                .equals(java.time.LocalDate.of(2026, 12, 15));
+
         ProjectRecord created = service.createProject(
                 Role.COORDINATOR,
                 "FYP-999",
