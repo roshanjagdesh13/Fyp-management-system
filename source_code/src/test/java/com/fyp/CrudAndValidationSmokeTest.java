@@ -83,6 +83,20 @@ public class CrudAndValidationSmokeTest {
         assert "README".equals(versions.originalName("README_v2", 2));
         assert "already_named_v7.pdf".equals(versions.originalName("already_named_v7.pdf", 2));
 
+        ProjectRecord studentEdit = service.updateProject(
+                Role.STUDENT, "FYP-999", "Proposal with updated title", "TeamA", 3,
+                "Dr. Sana", ProjectStatus.APPROVED, "2026-12-26", null, null
+        );
+        assert "Proposal with updated title".equals(studentEdit.getTitle());
+        assert studentEdit.getEvaluationMarks() == 91.0;
+        assert service.getProjectById("FYP-999").getEvaluationMarks() == 91.0;
+
+        ProjectRecord coordinatorEdit = service.updateProject(
+                Role.COORDINATOR, "FYP-999", "Proposal with updated title", "TeamA", 3,
+                "Dr. Sana", ProjectStatus.APPROVED, "2026-12-26", null, ""
+        );
+        assert coordinatorEdit.getEvaluationMarks() == null;
+
         boolean dateValidationWorks = false;
         try {
             service.createProject(

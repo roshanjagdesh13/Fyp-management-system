@@ -67,7 +67,7 @@ public class ProjectService {
         LocalDate deadline = validator.parseStrictDate(deadlineText, "Submission Deadline");
         Double marks = validator.validateOptionalMarks(marksText);
 
-        if (marks != null && !accessController.canAssignMarks(actorRole)) {
+        if (marks != null && !canAssignMarks(actorRole)) {
             throw new SecurityException("You can't assign marks with your current role.");
         }
 
@@ -98,6 +98,10 @@ public class ProjectService {
         ProjectRecord saved = repository.save(record);
         notificationSender.sendNotification(cleanGroup, "Project " + cleanId + " created successfully.");
         return saved;
+    }
+
+    public boolean canAssignMarks(Role role) {
+        return accessController.canAssignMarks(role);
     }
 
     public List<ProjectRecord> getAllProjects() {
@@ -134,7 +138,7 @@ public class ProjectService {
         LocalDate deadline = validator.parseStrictDate(deadlineText, "Submission Deadline");
         Double marks = validator.validateOptionalMarks(marksText);
 
-        if (marks != null && !accessController.canAssignMarks(actorRole)) {
+        if (marks != null && !canAssignMarks(actorRole)) {
             throw new SecurityException("You can't assign marks with your current role.");
         }
 
@@ -160,7 +164,7 @@ public class ProjectService {
                 deadline,
                 nextVer,
                 versionedFile,
-                marks
+                canAssignMarks(actorRole) ? marks : existing.getEvaluationMarks()
         );
 
         repository.update(updated);

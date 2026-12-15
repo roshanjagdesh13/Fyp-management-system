@@ -154,6 +154,8 @@ public class FypManagementFrame extends JFrame {
     }
 
     private void wireEvents() {
+        roleCombo.addActionListener(e -> updateMarksField());
+        updateMarksField();
         projectTable.getSelectionModel().addListSelectionListener(e -> {
             if (!e.getValueIsAdjusting()) {
                 int row = projectTable.getSelectedRow();
@@ -171,6 +173,10 @@ public class FypManagementFrame extends JFrame {
                 }
             }
         });
+    }
+
+    private void updateMarksField() {
+        marksField.setEditable(projectService.canAssignMarks((Role) roleCombo.getSelectedItem()));
     }
 
     private int parseGroupSizeInput() {
@@ -195,7 +201,7 @@ public class FypManagementFrame extends JFrame {
                     (ProjectStatus) statusCombo.getSelectedItem(),
                     deadlineField.getText(),
                     fileNameField.getText(),
-                    marksField.getText()
+                    marksField.isEditable() ? marksField.getText() : null
             );
             refreshTable();
             showInfo("Created project record: " + created.getProjectId());
@@ -218,7 +224,7 @@ public class FypManagementFrame extends JFrame {
                     (ProjectStatus) statusCombo.getSelectedItem(),
                     deadlineField.getText(),
                     fileNameField.getText(),
-                    marksField.getText()
+                    marksField.isEditable() ? marksField.getText() : null
             );
             refreshTable();
             showInfo("Updated project record: " + updated.getProjectId() + " (v" + updated.getVersionNumber() + ")");
