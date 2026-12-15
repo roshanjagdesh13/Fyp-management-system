@@ -145,7 +145,7 @@ public class ProjectService {
 
         int nextVer = versionManager.nextVersion(existing.getVersionNumber());
         String chosenBaseFile = (deliverableFileName == null || deliverableFileName.isBlank())
-                ? existing.getLatestFileName()
+                ? versionManager.originalName(existing.getLatestFileName(), existing.getVersionNumber())
                 : deliverableFileName.trim();
         String versionedFile = versionManager.buildVersionedFileName(chosenBaseFile, nextVer);
         fileStorage.saveFile(existing.getProjectId(), versionedFile, ("Updated v" + nextVer).getBytes(StandardCharsets.UTF_8));

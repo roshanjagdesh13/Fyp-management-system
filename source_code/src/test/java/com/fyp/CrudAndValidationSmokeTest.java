@@ -72,6 +72,17 @@ public class CrudAndValidationSmokeTest {
         );
         assert updated.getVersionNumber() == 2;
 
+        ProjectRecord reused = service.updateProject(
+                Role.COORDINATOR, "FYP-999", "Revised proposal", "TeamA", 3,
+                "Dr. Sana", ProjectStatus.APPROVED, "2026-12-26", null, "91.0"
+        );
+        assert reused.getVersionNumber() == 3;
+        assert "proposal_v3.pdf".equals(reused.getLatestFileName());
+        VersionManager versions = new VersionManager();
+        assert "report.v2".equals(versions.originalName("report_v3.v2", 3));
+        assert "README".equals(versions.originalName("README_v2", 2));
+        assert "already_named_v7.pdf".equals(versions.originalName("already_named_v7.pdf", 2));
+
         boolean dateValidationWorks = false;
         try {
             service.createProject(
