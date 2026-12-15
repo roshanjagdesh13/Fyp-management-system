@@ -119,6 +119,61 @@ public class CrudAndValidationSmokeTest {
         service.deleteProject(Role.COORDINATOR, "FYP-999");
         assert repo.findById("FYP-999").isEmpty();
 
+        verifySupervisorCapacity();
         System.out.println("All tests passed.");
+    }
+    private static void verifySupervisorCapacity() {
+        SystemConfig config = new SystemConfig(2, 4, 1, 1024L, 3, java.time.LocalDate.of(2025, 1, 1));
+        InMemoryProjectRepository repository = new InMemoryProjectRepository();
+        ProjectService service = new ProjectService(
+                repository, new LocalFileStorage(), new InAppNotificationSender(), new AccessController(),
+                new VersionManager(), new InputValidator(config), config
+        );
+
+        service.createProject(
+                Role.COORDINATOR, "FULL", "Current project", "Team A", 3, "Dr. Sana",
+                ProjectStatus.SUBMITTED, "2026-12-25", "proposal.pdf", null
+        );
+        ProjectRecord rejected = service.createProject(
+                Role.COORDINATOR, "WAITING", "Rejected project", "Team B", 3, "Dr. Sana",
+                ProjectStatus.REJECTED, "2026-12-25", "proposal.pdf", null
+        );
+        assert repository.countBySupervisor("dr. sana") == 1;
+
+        try {
+            reviseStatus(service, rejected, "dr. sana", ProjectStatus.SUBMITTED);
+            throw new AssertionError("Reactivated a project for a supervisor already at capacity");
+        } catch (IllegalStateException expected) {
+            ProjectRecord unchanged = service.getProjectById("WAITING");
+            assert unchanged.getStatus() == ProjectStatus.REJECTED;
+            assert unchanged.getVersionNumber() == rejected.getVersionNumber();
+        }
+
+        ProjectRecord current = service.getProjectById("FULL");
+        assert reviseStatus(service, current, "DR. SANA", ProjectStatus.APPROVED).getStatus() == ProjectStatus.APPROVED;
+        reviseStatus(service, current, "Dr. Sana", ProjectStatus.REJECTED);
+        assert repository.countBySupervisor("Dr. Sana") == 0;
+
+        ProjectRecord revived = reviseStatus(service, rejected, "Dr. Sana", ProjectStatus.SUBMITTED);
+        assert revived.getStatus() == ProjectStatus.SUBMITTED;
+        assert repository.countBySupervisor("Dr. Sana") == 1;
+
+        // Reassigning a rejected project must not take a slot for the receiving supervisor.
+        ProjectRecord move = service.createProject(
+                Role.COORDINATOR, "MOVE", "Other rejected project", "Team C", 3, "Dr. Ali",
+                ProjectStatus.REJECTED, "2026-12-25", "proposal.pdf", null
+        );
+        assert reviseStatus(service, move, "Dr. Sana", null).getSupervisorName().equals("Dr. Sana");
+        assert repository.countBySupervisor("Dr. Sana") == 1;
+    }
+
+    private static ProjectRecord reviseStatus(
+            ProjectService service, ProjectRecord project, String supervisor, ProjectStatus status
+    ) {
+        return service.updateProject(
+                Role.COORDINATOR, project.getProjectId(), project.getTitle(), project.getGroupName(),
+                project.getGroupSize(), supervisor, status, project.getSubmissionDeadline().toString(),
+                null, null
+        );
     }
 }

@@ -71,11 +71,9 @@ public class ProjectService {
             throw new SecurityException("You can't assign marks with your current role.");
         }
 
-        int currentLoad = repository.countBySupervisor(cleanSupervisor);
-        if (currentLoad >= config.getMaxSupervisionLoad()) {
-            throw new IllegalStateException(
-                    "This supervisor already has too many projects."
-            );
+        ProjectStatus projectStatus = status == null ? ProjectStatus.SUBMITTED : status;
+        if (projectStatus != ProjectStatus.REJECTED) {
+            requireAvailableSupervisor(cleanSupervisor);
         }
 
         int version = versionManager.nextVersion(0);
@@ -88,7 +86,7 @@ public class ProjectService {
                 cleanGroup,
                 validGroupSize,
                 cleanSupervisor,
-                status == null ? ProjectStatus.SUBMITTED : status,
+                projectStatus,
                 deadline,
                 version,
                 versionedFile,
@@ -142,9 +140,11 @@ public class ProjectService {
             throw new SecurityException("You can't assign marks with your current role.");
         }
 
-        boolean supervisorChanged = !existing.getSupervisorName().equalsIgnoreCase(cleanSupervisor);
-        if (supervisorChanged && repository.countBySupervisor(cleanSupervisor) >= config.getMaxSupervisionLoad()) {
-            throw new IllegalStateException("This supervisor already has too many projects.");
+        ProjectStatus projectStatus = status == null ? existing.getStatus() : status;
+        boolean alreadyCounted = existing.getStatus() != ProjectStatus.REJECTED
+                && existing.getSupervisorName().equalsIgnoreCase(cleanSupervisor);
+        if (projectStatus != ProjectStatus.REJECTED && !alreadyCounted) {
+            requireAvailableSupervisor(cleanSupervisor);
         }
 
         int nextVer = versionManager.nextVersion(existing.getVersionNumber());
@@ -160,7 +160,7 @@ public class ProjectService {
                 cleanGroup,
                 validGroupSize,
                 cleanSupervisor,
-                status == null ? existing.getStatus() : status,
+                projectStatus,
                 deadline,
                 nextVer,
                 versionedFile,
@@ -170,6 +170,12 @@ public class ProjectService {
         repository.update(updated);
         notificationSender.sendNotification(cleanGroup, "Project updated to v" + nextVer);
         return updated;
+    }
+
+    private void requireAvailableSupervisor(String supervisor) {
+        if (repository.countBySupervisor(supervisor) >= config.getMaxSupervisionLoad()) {
+            throw new IllegalStateException("This supervisor already has too many projects.");
+        }
     }
 
     public void deleteProject(Role actorRole, String projectId) {
