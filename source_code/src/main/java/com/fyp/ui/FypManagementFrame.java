@@ -23,9 +23,14 @@ import javax.swing.JTextArea;
 import javax.swing.JTextField;
 import javax.swing.table.DefaultTableModel;
 
-public class FypManagementFrame extends JFrame {
+public final class FypManagementFrame extends JFrame {
+    private static final long serialVersionUID = 1L;
+    // Swing's serialization is not used by this application; these services are live dependencies.
+    @SuppressWarnings("serial")
     private final ProjectService projectService;
+    @SuppressWarnings("serial")
     private final InAppNotificationSender notificationSender;
+    @SuppressWarnings("serial")
     private final SystemConfig config;
 
     private final JComboBox<Role> roleCombo = new JComboBox<>(Role.values());
@@ -58,6 +63,7 @@ public class FypManagementFrame extends JFrame {
                 "Supervisor", "Status", "Deadline", "Version", "File", "Marks"
         };
         this.tableModel = new DefaultTableModel(columns, 0) {
+            private static final long serialVersionUID = 1L;
             @Override
             public boolean isCellEditable(int row, int column) {
                 return false;

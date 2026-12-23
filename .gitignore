@@ -9,3 +9,9 @@ __pycache__/
 .DS_Store
 .idea/
 .vscode/
+# Generated Java output
+source_code/out/
+source_code/compile.log
+source_code/files.txt
+*.class
+*.jar

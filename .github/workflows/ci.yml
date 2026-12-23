@@ -1,7 +1,7 @@
 name: Java smoke tests
 on:
   push:
-    branches: [main]
+    branches: [main, 'qa/fyp-release-*']
   pull_request:
     branches: [main]
 permissions:
@@ -9,16 +9,27 @@ permissions:
 jobs:
   smoke:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
-      - name: Compile and test
+      - name: Compile and test under both locales
         working-directory: source_code
         run: |
-          mkdir -p out
+          mkdir -p out/test out/main
           find src -name '*.java' -print > out/sources.txt
-          javac --release 17 -d out @out/sources.txt
-          java -ea -Duser.language=fr -cp out com.fyp.CrudAndValidationSmokeTest
+          javac --release 17 -Xlint:all -Werror -d out/test @out/sources.txt
+          java -ea -Djava.awt.headless=true -Duser.language=en -cp out/test com.fyp.CrudAndValidationSmokeTest
+          java -ea -Djava.awt.headless=true -Duser.language=fr -cp out/test com.fyp.CrudAndValidationSmokeTest
+          find src/main -name '*.java' -print > out/main-sources.txt
+          javac --release 17 -Xlint:all -Werror -d out/main @out/main-sources.txt
+          jar --create --file out/fyp-management.jar --main-class com.fyp.MainApp -C out/main .
+          jar tf out/fyp-management.jar
+      - name: Swing UI acceptance
+        working-directory: source_code
+        run: xvfb-run -a timeout 60s java -ea -cp out/fyp-management.jar:out/test com.fyp.SwingSmokeTest

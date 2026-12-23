@@ -148,9 +148,12 @@ public class ProjectService {
         }
 
         int nextVer = versionManager.nextVersion(existing.getVersionNumber());
-        String chosenBaseFile = (deliverableFileName == null || deliverableFileName.isBlank())
+        String suppliedFile = deliverableFileName == null ? "" : deliverableFileName.trim();
+        // Selecting a table row displays its current versioned filename in the form.
+        // Treat that unchanged display value as reuse, not a new base filename.
+        String chosenBaseFile = suppliedFile.isEmpty() || suppliedFile.equals(existing.getLatestFileName())
                 ? versionManager.originalName(existing.getLatestFileName(), existing.getVersionNumber())
-                : deliverableFileName.trim();
+                : suppliedFile;
         String versionedFile = versionManager.buildVersionedFileName(chosenBaseFile, nextVer);
         fileStorage.saveFile(existing.getProjectId(), versionedFile, ("Updated v" + nextVer).getBytes(StandardCharsets.UTF_8));
 

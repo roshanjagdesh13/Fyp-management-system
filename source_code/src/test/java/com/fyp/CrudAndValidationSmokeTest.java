@@ -120,8 +120,48 @@ public class CrudAndValidationSmokeTest {
         assert repo.findById("FYP-999").isEmpty();
 
         verifySupervisorCapacity();
+        verifyDisplayedFileReuse();
+        verifyStorageCopies();
         System.out.println("All tests passed.");
     }
+    private static void verifyDisplayedFileReuse() {
+        SystemConfig config = new SystemConfig();
+        ProjectService service = new ProjectService(new InMemoryProjectRepository(), new LocalFileStorage(),
+                new InAppNotificationSender(), new AccessController(), new VersionManager(),
+                new InputValidator(config), config);
+        ProjectRecord record = service.createProject(Role.COORDINATOR, "UI-1", "Report", "Team",
+                3, "Dr. Ali", ProjectStatus.SUBMITTED, "2026-12-25", "report_v7.pdf", null);
+        for (int version = 2; version <= 4; version++) {
+            record = service.updateProject(Role.COORDINATOR, "UI-1", "Report", "Team",
+                    3, "Dr. Ali", ProjectStatus.SUBMITTED, "2026-12-25", record.getLatestFileName(), null);
+            assert record.getLatestFileName().equals("report_v7_v" + version + ".pdf");
+        }
+        record = service.updateProject(Role.COORDINATOR, "UI-1", "Report", "Team",
+                3, "Dr. Ali", ProjectStatus.SUBMITTED, "2026-12-25", "new.pdf", null);
+        assert record.getLatestFileName().equals("new_v5.pdf");
+        ProjectRecord saved = service.getProjectById("UI-1");
+        saved.setTitle("Changed externally");
+        assert service.getProjectById("UI-1").getTitle().equals("Report");
+    }
+
+    private static void verifyStorageCopies() {
+        LocalFileStorage storage = new LocalFileStorage();
+        byte[] input = {1, 2};
+        String key = storage.saveFile("P", "report.pdf", input);
+        input[0] = 9;
+        byte[] read = storage.readFile(key);
+        assert read[0] == 1;
+        read[1] = 9;
+        assert storage.readFile(key)[1] == 2;
+        String first = storage.saveFile("A/B", "C", new byte[]{3});
+        String second = storage.saveFile("A", "B/C", new byte[]{4});
+        assert !first.equals(second);
+        assert storage.readFile(first)[0] == 3;
+        assert storage.readFile(second)[0] == 4;
+        assert storage.deleteFile(first) && storage.readFile(first) == null;
+        assert storage.readFile(second)[0] == 4;
+    }
+
     private static void verifySupervisorCapacity() {
         SystemConfig config = new SystemConfig(2, 4, 1, 1024L, 3, java.time.LocalDate.of(2025, 1, 1));
         InMemoryProjectRepository repository = new InMemoryProjectRepository();
