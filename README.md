@@ -1,6 +1,7 @@
 # Final Year Project Management System
 
-A Java Swing coursework project for Software Design & Architecture at FAST-NUCES Peshawar. The application tracks final-year project records, validates submissions, applies role-based actions, and records changes as versions.
+**4 user roles with version history**<br>
+A Java Swing application for FAST-NUCES Peshawar coursework. Students, supervisors, coordinators and evaluators work with validated project records.
 
 ## Requirements
 
