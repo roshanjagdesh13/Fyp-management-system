@@ -44,8 +44,18 @@ public class SwingSmokeTest {
                     require(Integer.valueOf(version).equals(table.getValueAt(0, 7)), "version number");
                 }
                 JComboBox<?> role = components(frame, JComboBox.class).get(0);
+                role.setSelectedItem(Role.EVALUATOR);
+                table.setRowSelectionInterval(0, 0);
+                fields.get(1).setText("Must not change from marks action");
+                fields.get(7).setText("90.5");
+                act(frame, "Assign Marks", List.of("Success"));
+                require(Double.valueOf(90.5).equals(table.getValueAt(0, 9)), "evaluator saves only marks");
+                require("Revised 4".equals(table.getValueAt(0, 1)), "evaluator cannot edit title through marks");
+                require(Integer.valueOf(4).equals(table.getValueAt(0, 7)), "marks do not increment deliverable version");
                 role.setSelectedItem(Role.STUDENT);
                 require(!fields.get(7).isEditable(), "student marks read-only");
+                require(!components(frame, JButton.class).stream().filter(b -> "Assign Marks".equals(b.getText()))
+                        .findFirst().orElseThrow().isEnabled(), "student assign marks disabled");
                 role.setSelectedItem(Role.COORDINATOR);
                 require(fields.get(7).isEditable(), "coordinator marks editable");
                 table.setRowSelectionInterval(0, 0);

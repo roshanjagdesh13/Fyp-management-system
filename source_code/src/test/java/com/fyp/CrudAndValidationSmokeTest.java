@@ -122,8 +122,103 @@ public class CrudAndValidationSmokeTest {
         verifySupervisorCapacity();
         verifyDisplayedFileReuse();
         verifyStorageCopies();
+        verifyIndependentEvaluation();
+        verifyPermissionAndValidationBoundaries();
         System.out.println("All tests passed.");
     }
+    private static void verifyPermissionAndValidationBoundaries() {
+        SystemConfig config = new SystemConfig();
+        InMemoryProjectRepository repository = new InMemoryProjectRepository();
+        InAppNotificationSender notifier = new InAppNotificationSender();
+        ProjectService service = new ProjectService(repository, new LocalFileStorage(), notifier,
+                new AccessController(), new VersionManager(), new InputValidator(config), config);
+        ProjectRecord created = service.createProject(Role.STUDENT, "BOUND-1", "Report", "Team", 2,
+                "Dr. Ali", ProjectStatus.SUBMITTED, "2026-12-25", "report.pdf", null);
+        int before = notifier.getDeliveryLog().size();
+        for (int size : new int[]{1, 5}) {
+            try {
+                service.createProject(Role.STUDENT, "BAD-" + size, "Report", "Team", size,
+                        "Dr. Ali", ProjectStatus.SUBMITTED, "2026-12-25", null, null);
+                throw new AssertionError("Invalid group size accepted");
+            } catch (IllegalArgumentException expected) { }
+        }
+        try {
+            service.createProject(Role.SUPERVISOR, " BOUND-1 ", "Duplicate", "Team", 4,
+                    "Dr. Ali", ProjectStatus.SUBMITTED, "2026-12-25", null, null);
+            throw new AssertionError("Duplicate project accepted");
+        } catch (IllegalArgumentException expected) { }
+        try {
+            service.createProject(Role.EVALUATOR, "EVAL-CREATE", "Unauthorized", "Team", 4,
+                    "Dr. Ali", ProjectStatus.SUBMITTED, "2026-12-25", null, null);
+            throw new AssertionError("Evaluator created project");
+        } catch (SecurityException expected) { }
+        for (Role role : new Role[]{Role.STUDENT, Role.SUPERVISOR, Role.EVALUATOR, null}) {
+            try {
+                service.deleteProject(role, "BOUND-1");
+                throw new AssertionError("Unauthorized deletion accepted");
+            } catch (SecurityException expected) { }
+        }
+        assert service.getAllProjects().size() == 1 && notifier.getDeliveryLog().size() == before;
+        assert service.getProjectById("BOUND-1").getTitle().equals(created.getTitle());
+        assert service.getProjectById("BOUND-1").getVersionNumber() == 1;
+        ProjectRecord upper = service.createProject(Role.SUPERVISOR, "BOUND-2", "Report", "Team", 4,
+                "Dr. Ali", ProjectStatus.DRAFT, "2026-12-25", null, null);
+        assert upper.getGroupSize() == 4;
+        service.deleteProject(Role.COORDINATOR, "BOUND-1");
+        assert repository.findById("BOUND-1").isEmpty() && repository.findById("BOUND-2").isPresent();
+        assert new InMemoryProjectRepository().findAll().isEmpty(); // Scope is a single application session.
+    }
+
+    private static void verifyIndependentEvaluation() {
+        SystemConfig config = new SystemConfig();
+        InMemoryProjectRepository repository = new InMemoryProjectRepository();
+        InAppNotificationSender notifier = new InAppNotificationSender();
+        LocalFileStorage storage = new LocalFileStorage();
+        ProjectService service = new ProjectService(repository, storage, notifier, new AccessController(),
+                new VersionManager(), new InputValidator(config), config);
+        ProjectRecord original = service.createProject(Role.COORDINATOR, "EVAL-1", "Report", "Team", 2,
+                "Dr. Ali", ProjectStatus.SUBMITTED, "2026-12-25", "proposal.pdf", null);
+        for (Role role : new Role[]{Role.EVALUATOR, Role.SUPERVISOR, Role.COORDINATOR}) {
+            ProjectRecord rated = service.assignEvaluationMarks(role, " EVAL-1 ", "89.5");
+            assert rated.getEvaluationMarks() == 89.5;
+            assert rated.getVersionNumber() == original.getVersionNumber();
+            assert rated.getLatestFileName().equals(original.getLatestFileName());
+            assert rated.getTitle().equals(original.getTitle());
+            assert rated.getStatus() == original.getStatus();
+            assert service.getProjectById("EVAL-1").getEvaluationMarks() == 89.5;
+        }
+        int logSize = notifier.getDeliveryLog().size();
+        for (Role role : new Role[]{Role.STUDENT, null}) {
+            try {
+                service.assignEvaluationMarks(role, "EVAL-1", "0");
+                throw new AssertionError("Unauthorized evaluation accepted");
+            } catch (SecurityException expected) {
+                assert service.getProjectById("EVAL-1").getEvaluationMarks() == 89.5;
+            }
+        }
+        for (String invalid : new String[]{"NaN", "Infinity", "101", "-1"}) {
+            try {
+                service.assignEvaluationMarks(Role.EVALUATOR, "EVAL-1", invalid);
+                throw new AssertionError("Invalid marks accepted");
+            } catch (IllegalArgumentException expected) {
+                assert service.getProjectById("EVAL-1").getEvaluationMarks() == 89.5;
+            }
+        }
+        assert notifier.getDeliveryLog().size() == logSize;
+        assert service.assignEvaluationMarks(Role.EVALUATOR, "EVAL-1", "0").getEvaluationMarks() == 0.0;
+        assert service.assignEvaluationMarks(Role.EVALUATOR, "EVAL-1", "100").getEvaluationMarks() == 100.0;
+        assert service.assignEvaluationMarks(Role.EVALUATOR, "EVAL-1", "").getEvaluationMarks() == null;
+        assert storage.readFile("EVAL-1/proposal_v1.pdf") != null;
+        assert storage.readFile("EVAL-1/proposal_v2.pdf") == null;
+        try {
+            service.updateProject(Role.EVALUATOR, "EVAL-1", "Unauthorized edit", "Team", 2,
+                    "Dr. Ali", ProjectStatus.APPROVED, "2026-12-25", null, "90");
+            throw new AssertionError("Evaluator edited project fields");
+        } catch (SecurityException expected) {
+            assert service.getProjectById("EVAL-1").getTitle().equals("Report");
+        }
+    }
+
     private static void verifyDisplayedFileReuse() {
         SystemConfig config = new SystemConfig();
         ProjectService service = new ProjectService(new InMemoryProjectRepository(), new LocalFileStorage(),

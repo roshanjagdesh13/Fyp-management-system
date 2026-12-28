@@ -1,7 +1,7 @@
 # Final Year Project Management System
 
 **4 user roles with version history**<br>
-A Java Swing application for FAST-NUCES Peshawar coursework. Students, supervisors, coordinators and evaluators work with validated project records.
+A Java Swing application for FAST-NUCES Peshawar coursework. Students, supervisors, coordinators and evaluators work with validated project records. Evaluators can assign marks with a separate action without modifying project metadata or creating a new deliverable version.
 
 ## Requirements
 
@@ -38,6 +38,6 @@ Skip the last command when you only want to run tests. The smoke suite checks pr
 
 - **Swing UI** collects input and displays project records.
 - **Project service** coordinates authorization, validation, versioning, and storage.
-- **Repository and storage** keep in-memory records and local files behind separate interfaces. Record data in the in-memory repository lasts for the session.
+- **Repository and storage** keep in-memory records and placeholder deliverable bytes behind separate interfaces, both scoped to the session. The role selector demonstrates service-level permissions; it is not identity authentication. This educational desktop application does not upload real documents or persist records across restarts.
 
 [Interactive portfolio case study](https://roshanjagdesh13.github.io/portfolio/project-fyp-management-system.html)

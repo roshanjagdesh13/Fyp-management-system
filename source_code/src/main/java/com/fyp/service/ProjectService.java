@@ -175,6 +175,20 @@ public class ProjectService {
         return updated;
     }
 
+    /** Change only evaluation marks, without revising the deliverable. */
+    public ProjectRecord assignEvaluationMarks(Role actorRole, String projectId, String marksText) {
+        if (!canAssignMarks(actorRole)) {
+            throw new SecurityException("You can't assign marks with your current role.");
+        }
+        ProjectRecord existing = getProjectById(projectId);
+        existing.setEvaluationMarks(validator.validateOptionalMarks(marksText));
+        if (!repository.update(existing)) {
+            throw new IllegalStateException("Could not update evaluation marks.");
+        }
+        notificationSender.sendNotification(existing.getGroupName(), "Evaluation marks updated for " + existing.getProjectId());
+        return existing;
+    }
+
     private void requireAvailableSupervisor(String supervisor) {
         if (repository.countBySupervisor(supervisor) >= config.getMaxSupervisionLoad()) {
             throw new IllegalStateException("This supervisor already has too many projects.");

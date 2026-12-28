@@ -43,6 +43,7 @@ public final class FypManagementFrame extends JFrame {
     private final JTextField deadlineField = new JTextField(12);
     private final JTextField fileNameField = new JTextField(15);
     private final JTextField marksField = new JTextField(8);
+    private final JButton assignMarksBtn = new JButton("Assign Marks");
 
     private final DefaultTableModel tableModel;
     private final JTable projectTable;
@@ -134,6 +135,7 @@ public final class FypManagementFrame extends JFrame {
         buttonPanel.add(createBtn);
         buttonPanel.add(readBtn);
         buttonPanel.add(updateBtn);
+        buttonPanel.add(assignMarksBtn);
         buttonPanel.add(deleteBtn);
         buttonPanel.add(clearBtn);
 
@@ -155,6 +157,7 @@ public final class FypManagementFrame extends JFrame {
         createBtn.addActionListener(e -> handleCreate());
         readBtn.addActionListener(e -> refreshTable());
         updateBtn.addActionListener(e -> handleUpdate());
+        assignMarksBtn.addActionListener(e -> handleAssignMarks());
         deleteBtn.addActionListener(e -> handleDelete());
         clearBtn.addActionListener(e -> clearForm());
     }
@@ -182,7 +185,9 @@ public final class FypManagementFrame extends JFrame {
     }
 
     private void updateMarksField() {
-        marksField.setEditable(projectService.canAssignMarks((Role) roleCombo.getSelectedItem()));
+        boolean canAssign = projectService.canAssignMarks((Role) roleCombo.getSelectedItem());
+        marksField.setEditable(canAssign);
+        assignMarksBtn.setEnabled(canAssign);
     }
 
     private int parseGroupSizeInput() {
@@ -234,6 +239,18 @@ public final class FypManagementFrame extends JFrame {
             );
             refreshTable();
             showInfo("Updated project record: " + updated.getProjectId() + " (v" + updated.getVersionNumber() + ")");
+        } catch (Exception ex) {
+            showError(ex.getMessage());
+        }
+    }
+
+    private void handleAssignMarks() {
+        try {
+            Role role = (Role) roleCombo.getSelectedItem();
+            ProjectRecord record = projectService.assignEvaluationMarks(
+                    role, projectIdField.getText(), marksField.getText());
+            refreshTable();
+            showInfo("Evaluation marks updated: " + record.getProjectId());
         } catch (Exception ex) {
             showError(ex.getMessage());
         }
